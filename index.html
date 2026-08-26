@@ -305,6 +305,7 @@ function maybeLevelUp(){
     picks.push(pool.splice(i,1)[0]);
   }
   G.choose = picks;
+  G.shake = 0;   // 选技能时画面保持静止，方便看清文字
   SFX.levelup();
 }
 function pickUpgrade(i){
@@ -1570,7 +1571,7 @@ function drawOver(){
 
 function render(){
   ctx.save();
-  if (G.shake > 0){
+  if (G.shake > 0 && !G.choose && !G.paused){
     ctx.translate(rand(-G.shake,G.shake), rand(-G.shake,G.shake));
   }
   if (G.state === 'title'){ drawTitle(); ctx.restore(); return; }
