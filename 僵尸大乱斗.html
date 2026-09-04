@@ -240,6 +240,7 @@ const G = {
   squadX: ROAD_CX, count: 0, dmg: 1, fireInt: 0.42, fireT: 0,
   xp: 0, level: 1, xpNeed: 50, xpMul: 1, choose: null, upCounts: {},
   moveSpd: 430, pierce: 0, spread: 0, soul: 0, thunder: 0, thunderT: 0,
+  spirit: 0, hurtCd: 0, tutorialT: 0, runId: 0,
   bullets: [], enemies: [], coffins: [], gates: [], pickups: [],
   orbs: [], slams: [], parts: [], texts: [],
   boss: null, bossWarnT: 0,
@@ -268,17 +269,19 @@ const FORM = (() => {
 })();
 
 function resetGame(){
+  const runId = (G.runId||0) + 1;
   Object.assign(G, {
     state:'play', time:0, scroll:0, shake:0, flash:0,
     chapter:1, score:0, combo:0, comboT:0,
-    squadX:ROAD_CX, count:3, dmg:1, fireInt:0.42, fireT:0,
-    xp:0, level:1, xpNeed:50, xpMul:1, choose:null, upCounts:{},
-    moveSpd:430, pierce:0, spread:0, soul:0, thunder:0, thunderT:0,
+    squadX:ROAD_CX, count:5, dmg:1, fireInt:0.42, fireT:0,
+    xp:0, level:1, xpNeed:45, xpMul:1, choose:null, upCounts:{},
+    moveSpd:460, pierce:0, spread:0, soul:0, thunder:0, thunderT:0,
+    spirit:0, hurtCd:0, tutorialT:7, runId,
     bullets:[], enemies:[], coffins:[], gates:[], pickups:[],
     orbs:[], slams:[], parts:[], texts:[], coffinIdx:0,
     boss:null, bossWarnT:0,
-    spawnT:1.2, coffinT:2, gateT:12, pickupT:14,
-    chapterKills:0, chapterNeed:30, chapterBanner:0,
+    spawnT:2.2, coffinT:1.5, gateT:11, pickupT:10,
+    chapterKills:0, chapterNeed:24, chapterBanner:0,
     buffFireT:0, overSt:null, paused:false,
   });
 }
@@ -295,13 +298,13 @@ const theme = () => THEMES[(G.chapter-1) % THEMES.length];
 /* ---------------- 经验与升级 ---------------- */
 const UPGRADES = [
   { id:'dmg',    name:'符伤精研', desc:'符咒伤害 +1',                max:99, apply(){ G.dmg += 1; } },
-  { id:'rate',   name:'疾风符',   desc:'攻击速度 +12%',              max:8,  apply(){ G.fireInt = Math.max(0.10, G.fireInt*0.88); } },
-  { id:'squad',  name:'招募援军', desc:'立刻获得 4 名道士',           max:99, apply(){ gainPriests(4); } },
+  { id:'rate',   name:'疾风符',   desc:'攻击速度 +15%',              max:8,  apply(){ G.fireInt = Math.max(0.10, G.fireInt*0.85); } },
+  { id:'squad',  name:'招募援军', desc:'立刻获得 5 名道士',           max:99, apply(){ gainPriests(5); } },
   { id:'pierce', name:'穿透符',   desc:'符咒可额外穿透 1 个敌人',     max:2,  apply(){ G.pierce += 1; } },
   { id:'spread', name:'裂空符',   desc:'齐射时额外斜射 20% 符咒',     max:2,  apply(){ G.spread += 1; } },
   { id:'speed',  name:'疾行咒',   desc:'小队移动速度 +25%',           max:2,  apply(){ G.moveSpd *= 1.25; } },
-  { id:'soul',   name:'魂灯',     desc:'击杀僵尸 6% 概率 +1 道士',    max:2,  apply(){ G.soul += 1; } },
-  { id:'thunder',name:'天雷引',   desc:'每 25 秒自动降下天雷清屏',    max:1,  apply(){ G.thunder = 1; G.thunderT = 25; } },
+  { id:'soul',   name:'魂灯',     desc:'击杀僵尸 8% 概率 +1 道士',    max:2,  apply(){ G.soul += 1; } },
+  { id:'thunder',name:'天雷引',   desc:'每 20 秒自动降下天雷清屏',    max:1,  apply(){ G.thunder = 1; G.thunderT = 20; } },
   { id:'wis',    name:'悟性',     desc:'经验获取 +25%',               max:2,  apply(){ G.xpMul += 0.25; } },
 ];
 function addXp(n){
@@ -312,7 +315,7 @@ function maybeLevelUp(){
   if (G.choose || G.xp < G.xpNeed) return;
   G.xp -= G.xpNeed;
   G.level++;
-  G.xpNeed = Math.ceil(G.xpNeed * 1.38);
+  G.xpNeed = Math.ceil(G.xpNeed * 1.32);
   const pool = UPGRADES.filter(u => (G.upCounts[u.id]||0) < u.max);
   const picks = [];
   while (picks.length < 3 && pool.length){
@@ -338,11 +341,11 @@ function pickUpgrade(i){
 const LANE_R_L = ROAD_CX + 26, LANE_R_R = ROAD_R - 26;
 function enemyStats(type){
   const c = G.chapter;
-  const hpMul = Math.pow(1.6, c-1);
+  const hpMul = Math.pow(1.45, c-1);
   switch(type){
-    case 'basic':  return { hp: Math.ceil(4*hpMul),  spd: 78+c*9,   w: 52, img:'zombie1', pts: 10, xpv: 3 };
-    case 'runner': return { hp: Math.ceil(3*hpMul),  spd: 150+c*11, w: 46, img:'zombie2', pts: 15, xpv: 4 };
-    case 'elite':  return { hp: Math.ceil(14*hpMul), spd: 55+c*5,   w: 66, img:'elite',   pts: 40, xpv: 10 };
+    case 'basic':  return { hp: Math.ceil(3*hpMul),  spd: 68+c*7,  w: 52, img:'zombie1', pts: 10, xpv: 3 };
+    case 'runner': return { hp: Math.ceil(3*hpMul),  spd: 125+c*9, w: 46, img:'zombie2', pts: 15, xpv: 4 };
+    case 'elite':  return { hp: Math.ceil(11*hpMul), spd: 48+c*4,  w: 66, img:'elite',   pts: 40, xpv: 10 };
   }
 }
 function spawnEnemy(type, x){
@@ -355,21 +358,22 @@ function spawnEnemy(type, x){
 }
 function spawnWave(){
   const c = G.chapter;
+  const runId = G.runId;
   const roll = Math.random();
-  if (roll < 0.4){
-    const n = randi(3, 4+Math.min(c,5));
-    for (let i=0;i<n;i++) setTimeout(()=>{ if(G.state==='play') spawnEnemy('basic'); }, i*200);
-  } else if (roll < 0.68){
-    const n = randi(2, 3+Math.min(c,2));
-    for (let i=0;i<n;i++) setTimeout(()=>{ if(G.state==='play') spawnEnemy('runner'); }, i*150);
-  } else if (roll < 0.88){
+  if (roll < 0.46){
+    const n = randi(2, 3+Math.min(c,4));
+    for (let i=0;i<n;i++) setTimeout(()=>{ if(G.runId===runId && G.state==='play' && !G.boss) spawnEnemy('basic'); }, i*240);
+  } else if (roll < 0.72){
+    const n = randi(1, 2+Math.min(c,2));
+    for (let i=0;i<n;i++) setTimeout(()=>{ if(G.runId===runId && G.state==='play' && !G.boss) spawnEnemy('runner'); }, i*190);
+  } else if (roll < 0.9){
     spawnEnemy('elite');
-    for (let i=0;i<Math.min(c,3);i++) spawnEnemy('basic');
+    for (let i=0;i<Math.min(c,2);i++) spawnEnemy('basic');
   } else {
     // 横排压阵（右道排满）
     const n = 3;
     for (let i=0;i<n;i++) spawnEnemy('basic', LANE_R_L + (LANE_R_R-LANE_R_L)*(i+0.5)/n);
-    if (c>=3) setTimeout(()=>{ if(G.state==='play') for (let i=0;i<n;i++) spawnEnemy('runner', LANE_R_L + (LANE_R_R-LANE_R_L)*(i+0.5)/n); }, 700);
+    if (c>=3) setTimeout(()=>{ if(G.runId===runId && G.state==='play' && !G.boss) for (let i=0;i<2;i++) spawnEnemy('runner', LANE_R_L + (LANE_R_R-LANE_R_L)*(i+0.5)/2); }, 850);
   }
 }
 /* 左道棺材：递增血量，破开给宝 */
@@ -380,8 +384,8 @@ function spawnCoffin(){
   // 棺材血量跟随玩家火力缩放：好宝要真金白银的火力投入才砸得开
   const dps = G.count * G.dmg / G.fireInt;
   const hp = Math.ceil(Math.max(
-    rand(25, 35) * Math.pow(1.6, tier) * Math.pow(1.8, c-1),
-    dps * (0.8 + tier * 0.45)
+    rand(22, 30) * Math.pow(1.5, tier) * Math.pow(1.55, c-1),
+    dps * (0.65 + tier * 0.32)
   ));
   const laneW = ROAD_W/2;
   G.coffins.push({
@@ -405,25 +409,25 @@ function coffinReward(cf){
 /* 门：好门给增益；惩罚门减道士（射击只能削弱惩罚，永远打不成正数） */
 function mkGoodGate(){
   const kind = ['add','mult','dmg','rate'][randi(0,3)];
-  if (kind==='add')  return { kind, val: randi(2,4), shootable:true, cap:12, label:n=>`+${n} 道士` };
+  if (kind==='add')  return { kind, val: randi(3,5), shootable:true, cap:12, label:n=>`+${n} 道士` };
   if (kind==='mult') return { kind, val: 2, label:n=>`道士 ×2` };
   if (kind==='dmg')  return { kind, val: 1, shootable:true, cap:3, label:n=>`符伤 +${n}` };
   return { kind:'rate', val: 1, label:n=>`攻速提升` };
 }
 function mkBadGate(){
   const c = G.chapter;
-  if (c>=2 && Math.random()<0.3) return { kind:'half', val:0, label:n=>`道士减半` };
-  const start = -(4 + c*2 + randi(0,4));
-  return { kind:'minus', val:start, shootable:true, cap:-2, label:n=>`${n} 道士` };
+  if (c>=3 && Math.random()<0.15) return { kind:'half', val:0, label:n=>`道士减半` };
+  const start = -(2 + c + randi(0,2));
+  return { kind:'minus', val:start, shootable:true, cap:-1, label:n=>`${n} 道士` };
 }
 function spawnGatePair(){
   const y = -50;
   const roll = Math.random();
   let L, R;
-  if (roll < 0.55){        // 一好一坏：抉择走哪边
+  if (roll < 0.62){        // 一好一坏：抉择走哪边
     L = mkGoodGate(); R = mkBadGate();
     if (Math.random()<0.5){ const t=L; L=R; R=t; }
-  } else if (roll < 0.8){  // 两个都好，档次不同
+  } else if (roll < 0.94){ // 两个都好，档次不同
     L = mkGoodGate(); R = mkGoodGate();
   } else {                 // 两害相权取其轻
     L = mkBadGate(); R = mkBadGate();
@@ -434,16 +438,16 @@ function spawnGatePair(){
 }
 function spawnPickup(){
   const roll = Math.random();
-  const type = roll<0.5 ? 'coin' : (roll<0.8 ? 'fire' : 'bagua');
+  const type = roll<0.46 ? 'coin' : (roll<0.72 ? 'fire' : (roll<0.88 ? 'bagua' : 'rescue'));
   G.pickups.push({ type, x: rand(ROAD_L+40, ROAD_R-40), y:-40, t: rand(0,6.28) });
 }
 function spawnBoss(){
   const c = G.chapter;
   const dps = G.count * G.dmg / G.fireInt;
-  const hp = Math.ceil(Math.max(180 * Math.pow(1.6, c-1), dps * 9));
+  const hp = Math.ceil(Math.max(150 * Math.pow(1.48, c-1), dps * 7.8));
   G.boss = {
     x: ROAD_CX, y: -120, ty: 150, hp, maxhp: hp,
-    t: 0, atkT: 3, hitT: 0, phase: 0, dead: false,
+    t: 0, atkT: 2.7, hitT: 0, phase: 0, dead: false,
   };
   G.bossWarnT = 2.2;
   SFX.bossRoar();
@@ -563,20 +567,36 @@ function gainPriests(n, x, y){
   const got = G.count - before;
   if (got > 0) addText(x||G.squadX, (y||SQUAD_Y)-40, `+${got} 道士`, '#7dff9b', 22);
 }
+function takeHit(n, x, y){
+  if (G.hurtCd > 0 || G.state !== 'play') return false;
+  G.hurtCd = 1.15; // 短暂无敌帧，避免多只怪或弹幕在同一瞬间团灭小队
+  losePriests(n, x, y);
+  return true;
+}
+function gainSpirit(n){
+  G.spirit = Math.min(100, G.spirit + n);
+}
 function addScore(n, mul){
   const m = 1 + Math.min(G.combo, 30) * 0.05;
   G.score += Math.floor(n * m * (mul||1));
 }
 function killReward(e){
-  G.combo++; G.comboT = 1.6;
+  G.combo++; G.comboT = 2.4;
   addScore(e.pts);
   addXp(e.xpv || 3);
+  gainSpirit(e.type==='elite' ? 12 : (e.type==='runner' ? 6 : 4));
   G.chapterKills++;
   SFX.zombieDie();
   burst(e.x, e.y, '#8ee6a0', 12, 150, 0.6);
   burst(e.x, e.y, '#4a6b52', 8, 100, 0.5);
-  if (G.soul && Math.random() < 0.06*G.soul) gainPriests(1, e.x, e.y);
+  if (G.soul && Math.random() < 0.08*G.soul) gainPriests(1, e.x, e.y);
   if (Math.random() < 0.12) G.pickups.push({ type:'coin', x:e.x, y:e.y, t:0 });
+  if (G.combo % 10 === 0){
+    G.buffFireT = Math.max(G.buffFireT, 3);
+    gainSpirit(10);
+    addText(e.x, e.y-24, `${G.combo}连击 · 狂符3秒！`, '#ffb45f', 18, 1.1);
+    SFX.good();
+  }
 }
 function gameOver(){
   G.state = 'over'; G.time = 0;
@@ -586,7 +606,7 @@ function gameOver(){
   }
   SFX.bad();
 }
-function baguaBlast(){
+function baguaBlast(consumeSpirit){
   SFX.lightning();
   G.flash = 0.5; G.shake = 10;
   for (const e of G.enemies){
@@ -601,6 +621,7 @@ function baguaBlast(){
     G.boss.hitT = 0.2;
     if (G.boss.hp <= 0) bossDie();
   }
+  if (consumeSpirit) G.spirit = 0;
   addText(ROAD_CX, 320, '八卦镜 · 天雷净化！', '#9be8ff', 26, 1.4);
 }
 function bossDie(){
@@ -618,14 +639,17 @@ function update(dt){
   G.time += dt;
   if (G.state !== 'play' || G.paused || G.choose) return;
 
-  const scrollSpd = 130 + G.chapter*8;
+  const scrollSpd = 126 + G.chapter*7;
   G.scroll += scrollSpd * dt;
   G.squadX = clamp(G.squadX + (KEYS.r - KEYS.l) * G.moveSpd * dt, ROAD_L+20, ROAD_R-20);
   /* 天雷引 */
   if (G.thunder){
     G.thunderT -= dt;
-    if (G.thunderT <= 0){ G.thunderT = 25; baguaBlast(); }
+    if (G.thunderT <= 0){ G.thunderT = 20; baguaBlast(); }
   }
+  if (G.spirit >= 100) baguaBlast(true);
+  if (G.hurtCd > 0) G.hurtCd -= dt;
+  if (G.tutorialT > 0) G.tutorialT -= dt;
   if (G.comboT > 0){ G.comboT -= dt; if (G.comboT<=0) G.combo = 0; }
   if (G.chapterBanner > 0) G.chapterBanner -= dt;
   if (G.bossWarnT > 0) G.bossWarnT -= dt;
@@ -636,17 +660,17 @@ function update(dt){
   G.spawnT -= dt;
   if (G.spawnT <= 0){
     if (!bossActive) spawnWave();
-    else if (Math.random()<0.65) spawnEnemy(Math.random()<0.6?'basic':'runner');
-    G.spawnT = bossActive ? rand(1.8,2.6) : Math.max(0.85, rand(1.7, 2.5) - G.chapter*0.15);
+    else if (Math.random()<0.4) spawnEnemy(Math.random()<0.72?'basic':'runner');
+    G.spawnT = bossActive ? rand(2.4,3.4) : Math.max(1.15, rand(2.1, 3.0) - G.chapter*0.11);
   }
   G.coffinT -= dt;
-  if (G.coffinT <= 0){ spawnCoffin(); G.coffinT = rand(6, 9); }
+  if (G.coffinT <= 0){ spawnCoffin(); G.coffinT = rand(6.5, 9); }
   if (!bossActive){
     G.gateT -= dt;
-    if (G.gateT <= 0){ spawnGatePair(); G.gateT = rand(13, 17); }
+    if (G.gateT <= 0){ spawnGatePair(); G.gateT = rand(12, 16); }
   }
   G.pickupT -= dt;
-  if (G.pickupT <= 0){ spawnPickup(); G.pickupT = rand(10, 16); }
+  if (G.pickupT <= 0){ spawnPickup(); G.pickupT = rand(9, 14); }
 
   /* 章节 -> Boss */
   if (!bossActive && G.chapterKills >= G.chapterNeed){
@@ -662,7 +686,8 @@ function update(dt){
     const ps = priestPositions();
     if (ps.length){
       const volley = Math.min(G.count, 54);
-      const dmgEach = G.dmg * G.count / volley;
+      const comebackMul = G.count <= 2 ? 1.65 : (G.count <= 4 ? 1.3 : 1);
+      const dmgEach = G.dmg * G.count / volley * comebackMul;
       for (let i=0;i<volley;i++){
         const p = ps[i % ps.length];
         const extra = i >= ps.length;
@@ -734,7 +759,7 @@ function update(dt){
     if (consumed){ G.bullets.splice(i,1); continue; }
     /* 打 Boss */
     const bo = G.boss;
-    if (bo && !bo.dead && bo.y > 40 && Math.abs(b.x-bo.x)<70 && Math.abs(b.y-bo.y)<80){
+    if (bo && !bo.dead && G.bossWarnT<=0 && bo.y > 40 && Math.abs(b.x-bo.x)<70 && Math.abs(b.y-bo.y)<80){
       bo.hp -= b.dmg;
       bo.dmgAcc = (bo.dmgAcc||0) + b.dmg;
       SFX.hit();
@@ -774,10 +799,11 @@ function update(dt){
         if (Math.abs(e.x-p.x)<e.w/2+10 && Math.abs(e.y-p.y)<34){ hitP=true; break; }
       }
       if (hitP){
-        const dmgN = e.type==='elite'?3:1;
-        losePriests(dmgN, e.x, e.y);
-        burst(e.x, e.y, '#8ee6a0', 10, 150, 0.6);
-        G.enemies.splice(i,1); continue;
+        const dmgN = e.type==='elite'?2:1;
+        if (takeHit(dmgN, e.x, e.y)){
+          burst(e.x, e.y, '#8ee6a0', 10, 150, 0.6);
+          G.enemies.splice(i,1); continue;
+        }
       }
     }
   }
@@ -824,6 +850,7 @@ function update(dt){
       if (p.type === 'coin'){ addXp(15); addScore(20); SFX.coin(); addText(p.x, p.y, '+15 经验', '#7de8ff', 16); }
       else if (p.type === 'fire'){ G.buffFireT = 8; SFX.good(); addText(p.x, p.y, '狂符术 8秒！', '#ff9b3d', 20); }
       else if (p.type === 'bagua'){ baguaBlast(); }
+      else if (p.type === 'rescue'){ gainPriests(2, p.x, p.y); SFX.good(); addText(p.x, p.y-24, '援军赶到！', '#7dff9b', 18); }
       G.pickups.splice(i,1);
     }
   }
@@ -848,10 +875,10 @@ function update(dt){
         G.boss = null;
         G.chapter++;
         G.chapterKills = 0;
-        G.chapterNeed = 26 + G.chapter*8;
+        G.chapterNeed = 22 + G.chapter*7;
         G.chapterBanner = 2.5;
         G.dmg += 1;
-        gainPriests(3);
+        gainPriests(4);
         SFX.levelup();
       }
     } else {
@@ -866,32 +893,32 @@ function update(dt){
             // 扇形弹幕（不可抵消，找缝隙穿过去）
             const n = enraged ? 4 : 3;
             for (let k=-n;k<=n;k++){
-              G.orbs.push({ x:b.x+k*16, y:b.y+60, vx:k*55, vy: 230+G.chapter*16, t:0 });
+              G.orbs.push({ x:b.x+k*16, y:b.y+60, vx:k*48, vy: 195+G.chapter*12, t:0 });
             }
             SFX.bad();
           } else if (b.phase === 1){
             spawnEnemy('runner', clamp(b.x-60, LANE_R_L, LANE_R_R));
             spawnEnemy('runner', clamp(b.x+60, LANE_R_L, LANE_R_R));
-            if (G.chapter>=2) spawnEnemy('basic');
-            if (enraged) spawnEnemy('elite');
+            if (G.chapter>=3) spawnEnemy('basic');
+            if (enraged && G.chapter>=2) spawnEnemy('elite');
             addText(b.x, b.y-70, '僵尸将军召唤爪牙！', '#c9a0ff', 16, 1.1);
           } else if (b.phase === 2){
             // 追踪连弹：锁定当前站位
             const tx = G.squadX;
-            for (let k=0;k<(enraged?5:4);k++){
-              G.orbs.push({ x:b.x, y:b.y+50, vx:(tx-b.x)*0.6 + rand(-40,40), vy: 300+G.chapter*10, t:0, delay:k*0.18 });
+            for (let k=0;k<(enraged?4:3);k++){
+              G.orbs.push({ x:b.x, y:b.y+50, vx:(tx-b.x)*0.55 + rand(-36,36), vy: 250+G.chapter*9, t:0, delay:k*0.22 });
             }
             SFX.bossRoar();
           } else {
             // 尸气轰炸：红色警示区，必须离开！
-            G.slams.push({ x: G.squadX, w: 132, fuse: 0.95, t: 0.95 });
+            G.slams.push({ x: G.squadX, w: 118, fuse: 1.3, t: 1.3 });
             if (G.chapter>=2 || enraged){
-              G.slams.push({ x: rand(ROAD_L+70, ROAD_R-70), w: 120, fuse: 1.15, t: 1.15 });
+              G.slams.push({ x: rand(ROAD_L+70, ROAD_R-70), w: 108, fuse: 1.45, t: 1.45 });
             }
             addText(b.x, b.y-70, '⚠ 尸气轰炸 快躲开！', '#a5ff6b', 18, 1.1);
             SFX.bossRoar();
           }
-          b.atkT = Math.max(1.1, 2.4 - G.chapter*0.15) * (enraged ? 0.7 : 1);
+          b.atkT = Math.max(1.5, 3.0 - G.chapter*0.1) * (enraged ? 0.8 : 1);
         }
       }
     }
@@ -907,10 +934,11 @@ function update(dt){
     if (o.y > SQUAD_Y-30){
       for (const p of ps){
         if (Math.abs(o.x-p.x)<20 && Math.abs(o.y-p.y)<26){
-          losePriests(1, o.x, o.y);
-          burst(o.x,o.y,'#d8a0ff',10,150,0.5);
-          G.orbs.splice(i,1);
-          break;
+          if (takeHit(1, o.x, o.y)){
+            burst(o.x,o.y,'#d8a0ff',10,150,0.5);
+            G.orbs.splice(i,1);
+            break;
+          }
         }
       }
     }
@@ -924,12 +952,12 @@ function update(dt){
       const ps2 = priestPositions();
       let n = 0;
       for (const p of ps2) if (Math.abs(p.x - s.x) < s.w/2 + 8) n++;
-      n = Math.min(n, 8);
+      n = Math.min(n, 4);
       SFX.lightning();
       G.shake = Math.max(G.shake, 9);
       burst(s.x, SQUAD_Y, '#a5ff6b', 26, 260, 0.8);
       burst(s.x, SQUAD_Y-80, '#5fae3f', 18, 200, 0.7);
-      if (n > 0) losePriests(n, s.x, SQUAD_Y);
+      if (n > 0) takeHit(n, s.x, SQUAD_Y);
       else addText(s.x, SQUAD_Y-60, '躲开了！', '#a5ff6b', 18);
       G.slams.splice(i,1);
     }
@@ -959,7 +987,11 @@ function applyGate(g){
     case 'add':
     case 'minus':
       if (g.val >= 0){ gainPriests(g.val, gx, SQUAD_Y); SFX.good(); }
-      else { losePriests(-g.val, gx, SQUAD_Y); SFX.bad(); }
+      else {
+        const loss = Math.min(-g.val, Math.max(0, G.count-1)); // 选错门也保留最后一人，给玩家翻盘机会
+        if (loss > 0) losePriests(loss, gx, SQUAD_Y);
+        SFX.bad();
+      }
       break;
     case 'mult':
       gainPriests(G.count, gx, SQUAD_Y); SFX.good();
@@ -1035,6 +1067,11 @@ function drawBG(){
   }
   // 中线：左宝道 / 右怪道 分界
   if (G.state === 'play'){
+    // 两条车道用极淡的功能色区分，移动时仍能一眼判断火力投向
+    ctx.fillStyle = 'rgba(255,190,70,0.035)';
+    ctx.fillRect(ROAD_L, 0, ROAD_W/2, H);
+    ctx.fillStyle = 'rgba(255,75,85,0.035)';
+    ctx.fillRect(ROAD_CX, 0, ROAD_W/2, H);
     ctx.save();
     ctx.strokeStyle = 'rgba(140,220,190,0.18)';
     ctx.lineWidth = 2;
@@ -1074,6 +1111,14 @@ function drawSquad(){
     ctx.beginPath();
     ctx.arc(G.squadX, SQUAD_Y+24, 70+Math.sin(t*9)*5, 0, 6.28);
     ctx.stroke();
+  }
+  if (G.hurtCd > 0){
+    const a = clamp(G.hurtCd, 0, 1) * (0.45 + 0.25*Math.sin(t*18));
+    ctx.fillStyle = `rgba(110,220,255,${a*0.12})`;
+    ctx.beginPath(); ctx.ellipse(G.squadX, SQUAD_Y+24, 76, 52, 0, 0, 6.28); ctx.fill();
+    ctx.strokeStyle = `rgba(150,235,255,${a})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(G.squadX, SQUAD_Y+24, 76, 52, 0, 0, 6.28); ctx.stroke();
   }
 }
 
@@ -1193,16 +1238,34 @@ function drawPickups(){
     let img = null, w = 34, key = 'talisman';
     if (p.type==='coin'){ img = IMGS.coin; w=30; key='coin'; }
     else if (p.type==='bagua'){ img = IMGS.bagua; w=40; key='bagua'; }
+    else if (p.type==='rescue'){ img = IMGS.priest; w=38; key='priest'; }
     else { img = IMGS.talisman; w=26; }
     const s = sizeFor(img, w);
-    const color = p.type==='bagua' ? 'rgba(120,230,255,0.9)' : 'rgba(255,215,60,0.9)';
+    const color = p.type==='bagua' ? 'rgba(120,230,255,0.9)' : (p.type==='rescue' ? 'rgba(110,255,155,0.9)' : 'rgba(255,215,60,0.9)');
     drawGlow(img, p.x, p.y+bob, w, color, 12, key, p.type==='fire'? Math.sin(p.t*3)*0.3 : 0);
     if (p.type==='fire'){
       ctx.font = 'bold 11px sans-serif'; ctx.textAlign='center';
       ctx.fillStyle = '#ffb46b';
       ctx.fillText('狂符', p.x, p.y+bob+s.h/2+12);
     }
+    if (p.type==='rescue'){
+      ctx.font = 'bold 11px sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle = '#8dffad';
+      ctx.fillText('援军 +2', p.x, p.y+bob+s.h/2+12);
+    }
   }
+}
+
+function drawThreatCue(){
+  const threat = G.enemies.some(e => e.y > SQUAD_Y-230);
+  if (!threat) return;
+  const a = 0.25 + 0.2*Math.sin(G.time*12);
+  ctx.fillStyle = `rgba(255,55,65,${a*0.32})`;
+  ctx.fillRect(ROAD_CX, SQUAD_Y-235, ROAD_W/2, 235);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 13px "Microsoft YaHei",sans-serif';
+  ctx.fillStyle = `rgba(255,185,185,${0.7+a})`;
+  ctx.fillText('⚠ 僵尸逼近', ROAD_CX+ROAD_W/4, SQUAD_Y-215);
 }
 
 function drawSlams(){
@@ -1364,6 +1427,15 @@ function drawHUD(){
   ctx.textAlign='right';
   ctx.fillStyle='#7de8ff';
   ctx.fillText(`Lv.${G.level}`, W-56, 32);
+  // 天师令：击杀积攒，满后自动清屏
+  const sw = 112, sx = W-sw-14;
+  ctx.fillStyle='rgba(0,0,0,0.55)';
+  ctx.fillRect(sx, 47, sw, 7);
+  ctx.fillStyle = G.spirit>=100 ? '#fff2a0' : '#e7ad42';
+  ctx.fillRect(sx, 47, sw*clamp(G.spirit/100,0,1), 7);
+  ctx.font='bold 10px "Microsoft YaHei",sans-serif';
+  ctx.textAlign='center'; ctx.fillStyle='rgba(255,239,188,0.92)';
+  ctx.fillText(`天师令 ${Math.floor(G.spirit)}%`, sx+sw/2, 66);
   // 经验条（底部）
   ctx.fillStyle='rgba(0,0,0,0.5)';
   ctx.fillRect(0, H-6, W, 6);
@@ -1378,6 +1450,11 @@ function drawHUD(){
   ctx.fill();
   ctx.fillStyle='#c9f0ff';
   ctx.fillText(`×${G.count}`, G.squadX, SQUAD_Y+113);
+  if (G.count <= 4 && G.count > 0){
+    ctx.font='bold 12px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle='rgba(130,225,255,0.95)';
+    ctx.fillText(`背水符阵 · 火力 ×${G.count<=2?'1.65':'1.30'}`, G.squadX, SQUAD_Y+132);
+  }
   // 连击
   if (G.combo >= 4){
     ctx.font = `bold ${20+Math.min(G.combo,25)*0.6}px "Microsoft YaHei",sans-serif`;
@@ -1420,10 +1497,30 @@ function drawHUD(){
     ctx.fillStyle='#b0ffd0';
     ctx.fillText(`第 ${G.chapter} 章 · ${theme().name}`, W/2, 280);
     ctx.font='bold 18px "Microsoft YaHei",sans-serif';
-    ctx.strokeText('符咒伤害提升 · 援军 +3', W/2, 312);
+    ctx.strokeText('符咒伤害提升 · 援军 +4', W/2, 312);
     ctx.fillStyle='#ffe9b0';
-    ctx.fillText('符咒伤害提升 · 援军 +3', W/2, 312);
+    ctx.fillText('符咒伤害提升 · 援军 +4', W/2, 312);
     ctx.globalAlpha=1;
+  }
+  if (G.tutorialT > 0){
+    const a = clamp(G.tutorialT/1.2,0,1);
+    ctx.globalAlpha = a;
+    ctx.font='bold 17px "Microsoft YaHei",sans-serif';
+    ctx.textAlign='center';
+    ctx.fillStyle='rgba(70,42,5,0.76)';
+    ctx.beginPath(); ctx.roundRect(86,92,124,34,17); ctx.fill();
+    ctx.fillStyle='#ffe39a'; ctx.fillText('← 宝藏 / 成长', 148,115);
+    ctx.fillStyle='rgba(70,8,12,0.76)';
+    ctx.beginPath(); ctx.roundRect(270,92,124,34,17); ctx.fill();
+    ctx.fillStyle='#ffb0b0'; ctx.fillText('拦截 / 生存 →', 332,115);
+    ctx.font='14px "Microsoft YaHei",sans-serif';
+    ctx.fillStyle='rgba(235,250,255,0.96)';
+    ctx.fillText('拖动小队分配火力 · 危险逼近时优先守右道', W/2,151);
+    ctx.globalAlpha = 1;
+  }
+  if (G.hurtCd > 0){
+    ctx.fillStyle = `rgba(255,60,60,${Math.min(0.12,G.hurtCd*0.1)})`;
+    ctx.fillRect(0,0,W,H);
   }
   if (G.paused){
     ctx.fillStyle='rgba(0,0,0,0.5)';
@@ -1512,6 +1609,9 @@ function drawTitle(){
   ctx.font='bold 20px "Microsoft YaHei",sans-serif';
   ctx.fillStyle='#9be8c8';
   ctx.fillText('—— 道士守桥 ——', W/2, 244);
+  ctx.font='bold 14px "Microsoft YaHei",sans-serif';
+  ctx.fillStyle='rgba(140,255,185,0.9)';
+  ctx.fillText('新手友好版 · 动态火力补偿', W/2, 272);
 
   // 立绘
   const bimg = IMGS.boss, pimg = IMGS.priest, zimg = IMGS.zombie1;
@@ -1529,14 +1629,14 @@ function drawTitle(){
   ctx.beginPath(); ctx.roundRect(-110,-30,220,60,30); ctx.stroke();
   ctx.font='bold 28px "Microsoft YaHei",sans-serif';
   ctx.fillStyle='#eafff2';
-  ctx.fillText('按 空格 开始', 0, 10);
+  ctx.fillText('点击 / 空格 开始', 0, 10);
   ctx.restore();
 
   ctx.font='14px "Microsoft YaHei",sans-serif';
   ctx.fillStyle='rgba(200,255,220,0.75)';
   ctx.fillText('A / D 或 ← → 移动小队 · 自动发射符咒', W/2, 654);
   ctx.fillText('左道打棺材拿宝 · 右道拦截僵尸 —— 你来抉择', W/2, 678);
-  ctx.fillText('P 暂停 · M 静音 · 击败每章僵尸将军', W/2, 702);
+  ctx.fillText('连击触发狂符 · 天师令满后自动清屏', W/2, 702);
   if (G.best>0){
     ctx.fillStyle='#ffd700';
     ctx.fillText(`最高分：${fmt(G.best)}`, W/2, 720);
@@ -1591,6 +1691,7 @@ function render(){
   }
   if (G.state === 'title'){ drawTitle(); ctx.restore(); return; }
   drawBG();
+  drawThreatCue();
   drawSlams();
   drawGates();
   drawCoffins();
